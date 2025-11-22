@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Index</title>
+    <style>
+    html,body{height:100%;margin:0}
+    body{
+      background-image: url("Screenshot 2025-11-03 172952.png");
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      background-attachment: fixed;
+      color:#131313;
+      font-family: Arial, sans-serif;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      flex-direction:column;
+      gap:12px;
+      padding:24px;
+      box-sizing:border-box;
+      min-height:100vh;
+    }
+    
+    .content {
+      background: rgba(255,255,255,0.95);
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+      backdrop-filter: blur(10px);
+      max-width: 600px;
+      width: 100%;
+    }
+    
+    h1 { 
+      text-align: center; 
+      margin: 0 0 20px 0;
+      font-size: 32px;
+      color: #0f62fe;
+    }
+
+    .button-group {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin: 20px 0;
+    }
+
+    a.button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 16px;
+      background: #0f62fe;
+      color: #fff;
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: 600;
+      transition: 0.3s;
+      border: 2px solid transparent;
+      cursor: pointer;
+    }
+    
+    a.button:hover { 
+      filter: brightness(0.95);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(0,0,0,0.2);
+    }
+    
+    a.button:active { transform: translateY(0); }
+    
+    a.button.game { background: #10b981; }
+    a.button.video { background: #f59e0b; }
+    a.button.music { background: #8b5cf6; }
+    a.button.dash { background: #ec4899; }
+    a.button.knight { background: #6366f1; }
+    
+    .description {
+      text-align: center;
+      margin-top: 20px;
+      color: #666;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    
+    @media(max-width:600px){
+      .content { padding: 20px; }
+      h1 { font-size: 24px; }
+      .button-group { grid-template-columns: 1fr; }
+    }
+    </style>
+</head>
+<body>
+    <div class="content">
+      <h1>🎮 Welcome!</h1>
+
+      <div class="button-group">
+        <a class="button" href="./homepage.html">📝 Homepage</a>
+        <a class="button game" href="./game.html">🐍 Snake Game</a>
+        <a class="button video" href="./video-editor.html">🎥 Video Editor</a>
+        <a class="button music" href="./music-editor.html">🎵 Music Editor</a>
+        <a class="button dash" href="./geometry-dash.html">📐 Geometry Dash</a>
+        <a class="button knight" href="./hollow-knight.html">⚔️ Hollow Knight</a>
+      </div>
+
+      <div class="description">
+        <p><strong>Choose an option above to get started!</strong></p>
+        <p>Create videos, compose music, play games, and more—all in your browser.</p>
+      </div>
+    </div>
+</body>
+</html>

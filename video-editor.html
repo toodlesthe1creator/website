@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Video Editor</title>
+  <style>
+    :root{ --accent:#0f62fe; --muted:#6b7280; --bg-dark:#071021; --bg-light:#f3f4f6; }
+    html,body{ height:100%; margin:0; }
+    body{
+      background: var(--bg-light);
+      color:#111;
+      font-family: system-ui, Arial;
+      padding:18px;
+      box-sizing:border-box;
+    }
+
+    .container{ max-width:1200px; margin:0 auto; }
+
+    header{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      margin-bottom:18px;
+      flex-wrap:wrap;
+    }
+
+    h1{ margin:0; }
+
+    .controls{
+      background:#fff;
+      border-radius:10px;
+      padding:14px;
+      box-shadow:0 2px 8px rgba(0,0,0,0.08);
+      display:grid;
+      gap:12px;
+      margin-bottom:18px;
+    }
+
+    .control-row{
+      display:flex;
+      gap:8px;
+      align-items:center;
+      flex-wrap:wrap;
+    }
+
+    input[type="file"], input[type="range"], input[type="color"], input[type="text"], input[type="number"]{
+      padding:6px 8px;
+      border:1px solid #ccc;
+      border-radius:6px;
+      font-family:inherit;
+    }
+
+    input[type="range"]{
+      width:200px;
+      max-width:100%;
+    }
+
+    button{
+      padding:8px 12px;
+      background:var(--accent);
+      color:#fff;
+      border:none;
+      border-radius:6px;
+      cursor:pointer;
+      font-weight:600;
+    }
+    button:hover{ filter:brightness(0.95); }
+    button.secondary{ background:var(--muted); }
+    button.danger{ background:#ef4444; }
+    button.success{ background:#10b981; }
+
+    .preview-area{
+      background:#fff;
+      border-radius:10px;
+      padding:14px;
+      box-shadow:0 2px 8px rgba(0,0,0,0.08);
+      display:grid;
+      gap:12px;
+    }
+
+    canvas{
+      width:100%;
+      max-width:800px;
+      border:1px solid #e5e7eb;
+      border-radius:8px;
+      background:var(--bg-dark);
+      display:block;
+      margin:0 auto;
+    }
+
+    .timeline{
+      background:#0b1220;
+      border-radius:8px;
+      padding:10px;
+      color:#e6f6ff;
+      font-size:12px;
+      min-height:80px;
+      overflow:auto;
+      font-family:monospace;
+      border:1px solid rgba(255,255,255,0.04);
+    }
+
+    label{ font-weight:600; display:block; margin-top:8px; }
+
+    .info{ 
+      background:#d1fae5; 
+      color:#065f46; 
+      padding:8px 12px; 
+      border-radius:6px; 
+      font-size:13px;
+      margin-top:8px;
+    }
+
+    .section-title{
+      font-weight:700;
+      font-size:14px;
+      margin-top:12px;
+      color:#111;
+    }
+
+    @media(max-width:700px){
+      input[type="range"]{ width:100%; }
+      .control-row{ flex-direction:column; }
+      canvas{ max-width:100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Video Editor</h1>
+      <a href="./index.html" style="text-decoration:none"><button class="secondary">Back</button></a>
+    </header>
+
+    <div class="controls">
+      <!-- Upload option -->
+      <div>
+        <label for="videoFile">📁 Upload Video or Image (Optional)</label>
+        <div class="control-row">
+          <input type="file" id="videoFile" accept="video/*,image/*" />
+          <button id="loadBtn">Load Media</button>
+        </div>
+        <div class="info">Or create a blank canvas below</div>
+      </div>
+
+      <!-- Create blank canvas -->
+      <div>
+        <div class="section-title">🎨 Create Blank Canvas</div>
+        <div class="control-row">
+          <label style="flex:1">
+            Width
+            <input type="number" id="canvasWidth" value="800" min="100" max="2000" />
+          </label>
+          <label style="flex:1">
+            Height
+            <input type="number" id="canvasHeight" value="600" min="100" max="2000" />
+          </label>
+          <label style="flex:1">
+            Background Color
+            <input type="color" id="bgColor" value="#000000" />
+          </label>
+          <button id="createBlankBtn" class="success">Create</button>
+        </div>
+      </div>
+
+      <!-- Draw on canvas -->
+      <div>
+        <div class="section-title">✏️ Draw & Paint</div>
+        <div class="control-row">
+          <label style="flex:1">
+            Pen Color
+            <input type="color" id="penColor" value="#ffffff" />
+          </label>
+          <label style="flex:1">
+            Pen Size
+            <input type="range" id="penSize" min="1" max="50" value="5" />
+          </label>
+          <button id="clearCanvasBtn" class="danger">Clear Drawing</button>
+        </div>
+        <div class="info">Click and drag on canvas to draw. Hold Shift to draw straight lines.</div>
+      </div>
+
+      <!-- Filters & Effects -->
+      <div>
+        <div class="section-title">🎬 Filters & Effects</div>
+        <div class="control-row">
+          <label style="flex:1">
+            Brightness
+            <input type="range" id="brightness" min="0" max="200" value="100" />
+          </label>
+          <label style="flex:1">
+            Contrast
+            <input type="range" id="contrast" min="0" max="200" value="100" />
+          </label>
+          <label style="flex:1">
+            Saturation
+            <input type="range" id="saturation" min="0" max="200" value="100" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Text Overlay -->
+      <div>
+        <div class="section-title">📝 Text Overlay</div>
+        <div class="control-row">
+          <input type="text" id="textInput" placeholder="Enter text..." style="flex:1" />
+          <input type="color" id="textColor" value="#ffffff" />
+          <label style="margin:0">
+            Size
+            <input type="range" id="textSize" min="12" max="100" value="32" style="width:120px" />
+          </label>
+          <button id="addTextBtn">Add Text</button>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="control-row">
+        <button id="resetBtn" class="secondary">↻ Reset</button>
+        <button id="downloadBtn" class="success">⬇ Download</button>
+      </div>
+    </div>
+
+    <!-- Canvas area -->
+    <div class="preview-area">
+      <canvas id="editor" width="800" height="600"></canvas>
+      <div class="timeline" id="timeline">Timeline: Create a blank canvas or upload media to start</div>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      const canvas = document.getElementById('editor');
+      const ctx = canvas.getContext('2d');
+      const videoFile = document.getElementById('videoFile');
+      const loadBtn = document.getElementById('loadBtn');
+      const createBlankBtn = document.getElementById('createBlankBtn');
+      const canvasWidthInput = document.getElementById('canvasWidth');
+      const canvasHeightInput = document.getElementById('canvasHeight');
+      const bgColorInput = document.getElementById('bgColor');
+      const clearCanvasBtn = document.getElementById('clearCanvasBtn');
+      const resetBtn = document.getElementById('resetBtn');
+      const downloadBtn = document.getElementById('downloadBtn');
+      const addTextBtn = document.getElementById('addTextBtn');
+      const timeline = document.getElementById('timeline');
+
+      const brightnessSlider = document.getElementById('brightness');
+      const contrastSlider = document.getElementById('contrast');
+      const saturationSlider = document.getElementById('saturation');
+      const textInput = document.getElementById('textInput');
+      const textColorInput = document.getElementById('textColor');
+      const textSizeInput = document.getElementById('textSize');
+      const penColorInput = document.getElementById('penColor');
+      const penSizeInput = document.getElementById('penSize');
+
+      let media = null;
+      let mediaType = null;
+      let isDrawing = false;
+      let lastX = 0, lastY = 0;
+      let bgColor = '#000000';
+      let originalCanvas = null;
+
+      function updateTimeline(){
+        if (!media && !originalCanvas) timeline.textContent = 'Timeline: Create a blank canvas or upload media to start';
+        else if (originalCanvas) timeline.textContent = `Timeline: Blank Canvas (${canvas.width}×${canvas.height})`;
+        else if (mediaType === 'image') timeline.textContent = `Timeline: Image (${media.width}×${media.height})`;
+        else timeline.textContent = `Timeline: Video loaded`;
+      }
+
+      function applyFilters(){
+        const brightness = brightnessSlider.value / 100;
+        const contrast = contrastSlider.value / 100;
+        const saturation = saturationSlider.value / 100;
+        ctx.filter = `brightness(${brightness}) contrast(${contrast}) saturate(${saturation})`;
+      }
+
+      function drawFrame(){
+        ctx.filter = 'none';
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        if (originalCanvas){
+          // draw blank canvas
+          ctx.fillStyle = bgColor;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          // draw saved strokes
+          applyFilters();
+          ctx.drawImage(originalCanvas, 0, 0);
+        } else if (media){
+          const sx = (canvas.width - media.width) / 2;
+          const sy = (canvas.height - media.height) / 2;
+          applyFilters();
+          ctx.drawImage(media, sx, sy, media.width, media.height);
+        }
+
+        ctx.filter = 'none';
+      }
+
+      function saveCanvasState(){
+        if (!originalCanvas) originalCanvas = document.createElement('canvas');
+        originalCanvas.width = canvas.width;
+        originalCanvas.height = canvas.height;
+        const tempCtx = originalCanvas.getContext('2d');
+        tempCtx.drawImage(canvas, 0, 0);
+      }
+
+      // Create blank canvas
+      createBlankBtn.addEventListener('click', () => {
+        const w = parseInt(canvasWidthInput.value) || 800;
+        const h = parseInt(canvasHeightInput.value) || 600;
+        bgColor = bgColorInput.value;
+        
+        canvas.width = w;
+        canvas.height = h;
+        media = null;
+        mediaType = null;
+        originalCanvas = document.createElement('canvas');
+        originalCanvas.width = w;
+        originalCanvas.height = h;
+        
+        drawFrame();
+        updateTimeline();
+      });
+
+      // Draw on canvas
+      canvas.addEventListener('mousedown', (e) => {
+        if (!originalCanvas && !media) return;
+        isDrawing = true;
+        const rect = canvas.getBoundingClientRect();
+        lastX = e.clientX - rect.left;
+        lastY = e.clientY - rect.top;
+      });
+
+      canvas.addEventListener('mousemove', (e) => {
+        if (!isDrawing || (!originalCanvas && !media)) return;
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+
+        ctx.strokeStyle = penColorInput.value;
+        ctx.lineWidth = penSizeInput.value;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(lastX, lastY);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+
+        lastX = x;
+        lastY = y;
+      });
+
+      canvas.addEventListener('mouseup', () => {
+        if (isDrawing) saveCanvasState();
+        isDrawing = false;
+      });
+
+      canvas.addEventListener('mouseleave', () => {
+        if (isDrawing) saveCanvasState();
+        isDrawing = false;
+      });
+
+      // Add text
+      addTextBtn.addEventListener('click', () => {
+        if (!textInput.value) return;
+        ctx.font = `${textSizeInput.value}px Arial`;
+        ctx.fillStyle = textColorInput.value;
+        ctx.textAlign = 'center';
+        ctx.fillText(textInput.value, canvas.width / 2, canvas.height - 40);
+        saveCanvasState();
+      });
+
+      // Clear drawing
+      clearCanvasBtn.addEventListener('click', () => {
+        if (originalCanvas) {
+          const tempCtx = originalCanvas.getContext('2d');
+          tempCtx.fillStyle = bgColor;
+          tempCtx.fillRect(0, 0, originalCanvas.width, originalCanvas.height);
+          drawFrame();
+        }
+      });
+
+      // Upload media
+      loadBtn.addEventListener('click', () => {
+        const file = videoFile.files[0];
+        if (!file) { alert('Select a file'); return; }
+
+        const url = URL.createObjectURL(file);
+        if (file.type.startsWith('video/')){
+          const video = document.createElement('video');
+          video.src = url;
+          video.addEventListener('loadedmetadata', () => {
+            media = video;
+            mediaType = 'video';
+            media.width = Math.min(video.videoWidth, 600);
+            media.height = Math.min(video.videoHeight, 450);
+            originalCanvas = null;
+            updateTimeline();
+            drawFrame();
+          });
+        } else {
+          const img = new Image();
+          img.src = url;
+          img.addEventListener('load', () => {
+            media = img;
+            mediaType = 'image';
+            media.width = Math.min(img.width, 600);
+            media.height = Math.min(img.height, 450);
+            originalCanvas = null;
+            updateTimeline();
+            drawFrame();
+          });
+        }
+      });
+
+      // Reset
+      resetBtn.addEventListener('click', () => {
+        brightnessSlider.value = 100;
+        contrastSlider.value = 100;
+        saturationSlider.value = 100;
+        drawFrame();
+      });
+
+      // Download
+      downloadBtn.addEventListener('click', () => {
+        if (!media && !originalCanvas) { alert('Create or load media first'); return; }
+        const a = document.createElement('a');
+        a.href = canvas.toDataURL('image/png');
+        a.download = 'editor-frame.png';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      });
+
+      // Real-time updates
+      brightnessSlider.addEventListener('input', drawFrame);
+      contrastSlider.addEventListener('input', drawFrame);
+      saturationSlider.addEventListener('input', drawFrame);
+
+      updateTimeline();
+    })();
+  </script>
+</body>
+</html>

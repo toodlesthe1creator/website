@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Minigame — Snake</title>
+  <style>
+    :root{--bg:#071021;--cell:#a7f3d0;--food:#ff6b6b;--panel:#ffffffee}
+    html,body{height:100%;margin:0}
+    body{background:linear-gradient(180deg,#08304a,#071021);color:#fff;font-family:system-ui,Arial;padding:18px;box-sizing:border-box;display:flex;align-items:center;justify-content:center}
+    .wrap{max-width:920px;width:100%;background:var(--panel);padding:14px;border-radius:10px;color:#082033;box-shadow:0 8px 30px rgba(2,6,23,0.25)}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+    canvas{background:#071021;border-radius:8px;display:block;margin:0 auto;touch-action:none}
+    .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    button{background:#0f62fe;color:#fff;border:none;padding:8px 10px;border-radius:8px;cursor:pointer}
+    .score{font-weight:700}
+    /* mobile joystick */
+    .joystick{display:none;margin-top:10px;gap:8px;justify-content:center}
+    .joystick button{width:44px;height:44px;border-radius:8px;background:#e6eefc;color:#082033;font-weight:700}
+    @media(max-width:640px){ .joystick{display:flex} }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h2 style="margin:0">Snake — Minigame</h2>
+        <div style="font-size:13px;color:#2563eb">Use arrow keys or WASD. On mobile use the arrows.</div>
+      </div>
+      <div class="controls">
+        <div class="score" id="score">Score: 0</div>
+        <button id="restart">Restart</button>
+        <a href="./index.html" style="text-decoration:none"><button style="background:#10b981">Back</button></a>
+      </div>
+    </header>
+
+    <canvas id="game" width="480" height="360"></canvas>
+
+    <div class="joystick" aria-hidden="false">
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <button data-dir="up">▲</button>
+        <div style="display:flex;gap:8px;justify-content:center">
+          <button data-dir="left">◀</button>
+          <button data-dir="down">▼</button>
+          <button data-dir="right">▶</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+      const restartBtn = document.getElementById('restart');
+      const scoreEl = document.getElementById('score');
+
+      const COLS = 24;
+      const ROWS = 18;
+      const CELL = Math.floor(Math.min(canvas.width/COLS, canvas.height/ROWS));
+      const OFFSET_X = Math.floor((canvas.width - CELL*COLS)/2);
+      const OFFSET_Y = Math.floor((canvas.height - CELL*ROWS)/2);
+
+      let snake, dir, food, running, timer, speed;
+
+      function reset(){
+        snake = [{x:Math.floor(COLS/2), y:Math.floor(ROWS/2)}];
+        dir = {x:1,y:0}; // moving right
+        placeFood();
+        running = true;
+        speed = 120; // ms per tick
+        updateScore();
+        startLoop();
+      }
+
+      function placeFood(){
+        while(true){
+          const x = Math.floor(Math.random()*COLS);
+          const y = Math.floor(Math.random()*ROWS);
+          if (!snake.some(s=>s.x===x && s.y===y)){ food = {x,y}; break; }
+        }
+      }
+
+      function drawCell(x,y,color){
+        ctx.fillStyle = color;
+        ctx.fillRect(OFFSET_X + x*CELL + 1, OFFSET_Y + y*CELL + 1, CELL-2, CELL-2);
+      }
+
+      function draw(){
+        // background
+        ctx.fillStyle = '#071021';
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+        // grid background
+        ctx.fillStyle = '#052033';
+        ctx.fillRect(OFFSET_X, OFFSET_Y, CELL*COLS, CELL*ROWS);
+
+        // food
+        drawCell(food.x, food.y, '#ff6b6b');
+
+        // snake
+        for(let i=0;i<snake.length;i++){
+          const s = snake[i];
+          drawCell(s.x, s.y, i===0 ? '#0f62fe' : '#a7f3d0');
+        }
+      }
+
+      function tick(){
+        if (!running) return;
+        const head = {...snake[0], x: snake[0].x + dir.x, y: snake[0].y + dir.y};
+
+        // wrap-around boundaries
+        if (head.x < 0) head.x = COLS-1;
+        if (head.x >= COLS) head.x = 0;
+        if (head.y < 0) head.y = ROWS-1;
+        if (head.y >= ROWS) head.y = 0;
+
+        // collision with self
+        if (snake.some(s => s.x===head.x && s.y===head.y)) {
+          gameOver();
+          return;
+        }
+
+        snake.unshift(head);
+
+        // ate food
+        if (head.x===food.x && head.y===food.y) {
+          placeFood();
+          // speed up slightly, min 50ms
+          speed = Math.max(50, speed - 4);
+          updateScore();
+        } else {
+          snake.pop();
+        }
+
+        draw();
+      }
+
+      function updateScore(){
+        scoreEl.textContent = 'Score: ' + (snake.length - 1);
+      }
+
+      function gameOver(){
+        running = false;
+        clearInterval(timer);
+        // overlay game over
+        ctx.fillStyle = 'rgba(0,0,0,0.5)';
+        ctx.fillRect(OFFSET_X, OFFSET_Y, CELL*COLS, CELL*ROWS);
+        ctx.fillStyle = '#fff';
+        ctx.font = '20px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('Game Over', canvas.width/2, canvas.height/2 - 6);
+        ctx.font = '14px Arial';
+        ctx.fillText('Press Restart', canvas.width/2, canvas.height/2 + 18);
+      }
+
+      function startLoop(){
+        clearInterval(timer);
+        timer = setInterval(tick, speed);
+      }
+
+      // input handling
+      window.addEventListener('keydown', (e) => {
+        const key = e.key;
+        if (key === 'ArrowUp' || key === 'w' || key === 'W') setDir(0,-1);
+        if (key === 'ArrowDown' || key === 's' || key === 'S') setDir(0,1);
+        if (key === 'ArrowLeft' || key === 'a' || key === 'A') setDir(-1,0);
+        if (key === 'ArrowRight' || key === 'd' || key === 'D') setDir(1,0);
+      });
+
+      function setDir(x,y){
+        // prevent reversing directly when snake length > 1
+        if (snake.length > 1 && (snake[0].x + x === snake[1].x) && (snake[0].y + y === snake[1].y)) return;
+        dir = {x,y};
+      }
+
+      // mobile joystick
+      document.querySelectorAll('.joystick button').forEach(btn=>{
+        btn.addEventListener('touchstart', (e)=>{
+          const d = btn.getAttribute('data-dir');
+          if (d==='up') setDir(0,-1);
+          if (d==='down') setDir(0,1);
+          if (d==='left') setDir(-1,0);
+          if (d==='right') setDir(1,0);
+          e.preventDefault();
+        }, {passive:false});
+        btn.addEventListener('mousedown', ()=>{
+          const d = btn.getAttribute('data-dir');
+          if (d==='up') setDir(0,-1);
+          if (d==='down') setDir(0,1);
+          if (d==='left') setDir(-1,0);
+          if (d==='right') setDir(1,0);
+        });
+      });
+
+      restartBtn.addEventListener('click', ()=>{
+        reset();
+      });
+
+      // initialize
+      reset();
+      draw();
+
+      // resize handling: keep canvas resolution but center grid recalculated if needed
+      window.addEventListener('resize', ()=>{
+        // no dynamic resizing for simplicity; could be added later
+        draw();
+      });
+    })();
+  </script>
+</body>
+</html>

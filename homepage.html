@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Homepage</title>
+  <style>
+    :root{--panel-bg: rgba(255,255,255,0.92);--accent:#0f62fe;--muted:#6b7280}
+    html,body{height:100%;margin:0}
+    body{
+      background-image:
+        url("images/bg.jpg"),
+        url("Screenshot 2025-11-03 172952.png"),
+        linear-gradient(180deg,#dbeafe 0%, #f1f5f9 100%);
+      background-size: cover, cover, auto;
+      background-position: center center;
+      background-repeat: no-repeat;
+      color:#111;
+      font-family: Arial, Helvetica, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 24px;
+      box-sizing: border-box;
+      min-height:100vh;
+    }
+
+    .content {
+      background: var(--panel-bg);
+      border-radius: 10px;
+      padding: 18px;
+      max-width: 1000px;
+      width: 100%;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.12);
+      backdrop-filter: blur(6px);
+    }
+
+    h1 { text-align:center; margin-top:0; }
+
+    .section { margin-top:12px; }
+
+    /* Notes */
+    .notes { display:flex; flex-direction:column; gap:8px; }
+    textarea#freeNotes {
+      width:100%; min-height:140px; resize:vertical;
+      padding:10px; font-family:monospace; font-size:14px;
+      border:1px solid #ccc; border-radius:6px; box-sizing:border-box;
+    }
+    .note-controls { display:flex; gap:8px; align-items:center; justify-content:flex-end; }
+
+    /* Code runner */
+    .runner { margin-top:16px; display:grid; gap:8px; }
+    textarea#codeInput {
+      width:100%; min-height:160px; padding:10px; font-family:monospace; font-size:13px;
+      border:1px solid #cbd5e1; border-radius:6px; resize:vertical; box-sizing:border-box;
+      background:#0b1220; color:#e6f6ff;
+    }
+    .runner-controls { display:flex; gap:8px; align-items:center; justify-content:flex-end; }
+    .output {
+      background:#071021; color:#e6f6ff; padding:10px; border-radius:6px;
+      min-height:120px; max-height:360px; overflow:auto; font-family:monospace; font-size:13px;
+      border:1px solid rgba(255,255,255,0.04);
+    }
+    .out-line { margin:0 0 8px 0; white-space:pre-wrap; }
+    .out-meta { color:#94a3b8; font-size:12px; margin-bottom:4px; }
+
+    .links { text-align:center; margin-top:14px; }
+    .links a { color: var(--accent); text-decoration:none; }
+
+    button { padding:8px 12px; border-radius:6px; border:none; background:var(--accent); color:#fff; cursor:pointer; }
+    button.secondary { background:var(--muted); }
+    .status { font-size:13px; color:#333; margin-right:auto; }
+
+    @media(max-width:700px){
+      textarea#freeNotes, textarea#codeInput { min-height:120px; }
+      .runner-controls { flex-wrap:wrap; justify-content:center; }
+    }
+  </style>
+</head>
+<body>
+  <div class="content" role="main">
+    <h1>Homepage</h1>
+
+    <section class="section notes" aria-label="Free writing area">
+      <label for="freeNotes" style="font-weight:600">Write freely</label>
+      <textarea id="freeNotes" placeholder="Type notes, ideas or anything here..."></textarea>
+
+      <div class="note-controls">
+        <div class="status" id="saveStatus" aria-live="polite">Not saved yet</div>
+        <button id="saveBtn" type="button">Save</button>
+        <button id="clearBtn" class="secondary" type="button">Clear</button>
+        <button id="downloadBtn" class="secondary" type="button">Download</button>
+      </div>
+    </section>
+
+    <section class="section runner" aria-label="Code runner">
+      <label for="codeInput" style="font-weight:600">Write and run JavaScript</label>
+      <textarea id="codeInput" placeholder="// example: console.log('hello'); return [1,2,3].map(n=>n*n);"></textarea>
+
+      <div class="runner-controls">
+        <span style="margin-right:auto;color:#374151;font-size:13px;">Run code (sandboxed). Press Ctrl/Cmd+Enter to run.</span>
+        <button id="runCodeBtn">Run</button>
+        <button id="clearOutputBtn" class="secondary">Clear Output</button>
+      </div>
+
+      <div id="codeOutput" class="output" aria-live="polite"></div>
+    </section>
+
+    <div class="links">
+      <p>This is the homepage.</p>
+      <p><a href="./index.html">Back to index</a> · <a href="./game.html" style="color:#10b981">Play Minigame</a></p>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // ---------- Notes logic ----------
+      const notesKey = 'homepage_notes_v2';
+      const ta = document.getElementById('freeNotes');
+      const saveBtn = document.getElementById('saveBtn');
+      const clearBtn = document.getElementById('clearBtn');
+      const downloadBtn = document.getElementById('downloadBtn');
+      const status = document.getElementById('saveStatus');
+
+      let storageAvailable = false;
+      try { localStorage.setItem('__test__','1'); localStorage.removeItem('__test__'); storageAvailable = true; } catch (e) { storageAvailable = false; }
+
+      function setStatus(text){ status.textContent = text; }
+
+      try {
+        if (storageAvailable) {
+          const saved = localStorage.getItem(notesKey);
+          if (saved) { ta.value = saved; setStatus('Loaded saved notes'); } else setStatus('No saved notes');
+        } else {
+          setStatus('LocalStorage unavailable');
+        }
+      } catch (e) { setStatus('Load failed'); }
+
+      function saveNotes(){
+        try {
+          if (storageAvailable) { localStorage.setItem(notesKey, ta.value); setStatus('Saved ' + new Date().toLocaleTimeString()); }
+          else { setStatus('Save unavailable'); }
+        } catch (e) { setStatus('Save failed'); }
+      }
+
+      let saveTimer = null;
+      ta.addEventListener('input', () => { setStatus('Editing...'); clearTimeout(saveTimer); saveTimer = setTimeout(saveNotes, 800); });
+      saveBtn.addEventListener('click', saveNotes);
+      clearBtn.addEventListener('click', () => { if (!confirm('Clear notes? This cannot be undone.')) return; ta.value=''; if (storageAvailable) localStorage.removeItem(notesKey); setStatus('Cleared'); });
+      downloadBtn.addEventListener('click', () => {
+        const text = ta.value || '';
+        try {
+          const blob = new Blob([text], {type:'text/plain;charset=utf-8'});
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url; a.download = 'notes.txt'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+          setStatus('Downloaded');
+        } catch {
+          const uri = 'data:text/plain;charset=utf-8,' + encodeURIComponent(text);
+          window.open(uri, '_blank');
+          setStatus('Download fallback used');
+        }
+      });
+
+      // ---------- Code runner ----------
+      const codeInput = document.getElementById('codeInput');
+      const runBtn = document.getElementById('runCodeBtn');
+      const clearOutBtn = document.getElementById('clearOutputBtn');
+      const output = document.getElementById('codeOutput');
+
+      function getCircularReplacer() {
+        const seen = new WeakSet();
+        return (k, v) => {
+          if (typeof v === 'object' && v !== null) {
+            if (seen.has(v)) return '[Circular]';
+            seen.add(v);
+          }
+          return v;
+        };
+      }
+
+      function pushOut(level, raw) {
+        const line = document.createElement('div');
+        line.className = 'out-line';
+        const meta = document.createElement('div');
+        meta.className = 'out-meta';
+        meta.textContent = `[${new Date().toLocaleTimeString()}] ${level}`;
+        const pre = document.createElement('pre');
+        pre.style.margin = '4px 0 0 0';
+        try {
+          if (raw instanceof Error) pre.textContent = raw.stack || String(raw);
+          else if (typeof raw === 'string') pre.textContent = raw;
+          else pre.textContent = JSON.stringify(raw, getCircularReplacer(), 2);
+        } catch (e) { pre.textContent = String(raw); }
+        line.appendChild(meta); line.appendChild(pre);
+        output.appendChild(line);
+        output.scrollTop = output.scrollHeight;
+      }
+
+      function makeProxyConsole(push) {
+        const levels = ['log','info','warn','error'];
+        const proxy = {};
+        levels.forEach(l => {
+          proxy[l] = (...args) => {
+            // show first arg specially, include full raw array for objects
+            if (args.length === 1) push(l, args[0]);
+            else push(l, args);
+          };
+        });
+        proxy.clear = () => { output.innerHTML = ''; };
+        proxy.time = (label='default') => { proxy._times = proxy._times || {}; proxy._times[label] = performance.now(); };
+        proxy.timeEnd = (label='default') => {
+          proxy._times = proxy._times || {};
+          const start = proxy._times[label];
+          if (start) push('info', `${label}: ${(performance.now() - start).toFixed(2)}ms`);
+          else push('warn', `No such label: ${label}`);
+        };
+        return proxy;
+      }
+
+      async function runCode() {
+        const code = codeInput.value;
+        if (!code || !code.trim()) { pushOut('info', 'No code to run'); return; }
+        const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
+        const proxyConsole = makeProxyConsole(pushOut);
+        try {
+          const fn = new AsyncFunction('console', code);
+          const result = await fn(proxyConsole);
+          if (result !== undefined) pushOut('result', result);
+        } catch (err) {
+          pushOut('error', err);
+        }
+      }
+
+      runBtn.addEventListener('click', runCode);
+      clearOutBtn.addEventListener('click', () => { output.innerHTML = ''; });
+      codeInput.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); runCode(); } });
+
+      // starter samples
+      codeInput.value = `console.log("hello from page");\nconsole.time("loop"); for(let i=0;i<50000;i++); console.timeEnd("loop");\nreturn { squares: [1,2,3].map(n=>n*n) };`;
+    })();
+  </script>
+</body>
+</html>

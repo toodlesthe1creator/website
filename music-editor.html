@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Music Editor — Pro</title>
+  <style>
+    :root{ --accent:#0f62fe; --muted:#6b7280; --bg-dark:#1a1a1a; --bg-light:#2d2d30; --text:#e0e0e0; --grid:#333; }
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; margin:0; overflow:hidden; font-family:system-ui,Arial; }
+    body{ background:var(--bg-dark); color:var(--text); display:flex; flex-direction:column; }
+
+    .header{
+      background:var(--bg-light);
+      padding:10px 14px;
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      border-bottom:1px solid #444;
+      gap:12px;
+    }
+
+    .header h1{ margin:0; font-size:18px; }
+
+    .transport{
+      display:flex;
+      gap:8px;
+      align-items:center;
+      flex-wrap:wrap;
+    }
+
+    button{ 
+      padding:6px 10px; 
+      background:var(--accent); 
+      color:#fff; 
+      border:none; 
+      border-radius:4px; 
+      cursor:pointer; 
+      font-size:12px;
+      transition:0.2s;
+    }
+    button:hover{ filter:brightness(1.15); }
+    button:active{ transform:scale(0.98); }
+    button.secondary{ background:var(--muted); }
+    button.danger{ background:#ef4444; }
+    button.success{ background:#10b981; }
+
+    .main{
+      display:flex;
+      flex:1;
+      overflow:hidden;
+    }
+
+    .sidebar{
+      width:220px;
+      background:var(--bg-light);
+      border-right:1px solid #444;
+      overflow-y:auto;
+      padding:10px;
+      display:flex;
+      flex-direction:column;
+    }
+
+    .sidebar-title{ font-size:12px; font-weight:700; color:#aaa; margin-bottom:8px; text-transform:uppercase; }
+
+    .track{
+      background:#353535;
+      border:1px solid #444;
+      border-radius:4px;
+      padding:8px;
+      margin-bottom:8px;
+      cursor:pointer;
+      transition:0.2s;
+    }
+    .track:hover{ background:#3d3d42; }
+    .track.active{ background:var(--accent); border-color:var(--accent); }
+    .track-name{ font-size:12px; font-weight:600; }
+    .track-info{ font-size:10px; color:#999; margin-top:4px; }
+    .track-close{ float:right; cursor:pointer; color:#999; font-size:10px; }
+
+    .editor{
+      flex:1;
+      display:flex;
+      flex-direction:column;
+      overflow:hidden;
+    }
+
+    .timeline-header{
+      display:flex;
+      height:40px;
+      background:var(--bg-light);
+      border-bottom:1px solid #444;
+    }
+
+    .track-label-header{ width:220px; padding:8px; border-right:1px solid #444; font-size:11px; font-weight:600; }
+
+    .ruler{
+      flex:1;
+      display:flex;
+      overflow-x:auto;
+      overflow-y:hidden;
+      background:#1a1a1a;
+    }
+
+    .ruler-item{ 
+      flex:0 0 80px; 
+      height:40px; 
+      border-right:1px solid #333; 
+      padding:6px 4px;
+      font-size:11px;
+      display:flex;
+      align-items:center;
+      color:#666;
+    }
+
+    .tracks-container{
+      flex:1;
+      display:flex;
+      overflow:hidden;
+    }
+
+    .tracks-label{
+      width:220px;
+      background:var(--bg-light);
+      border-right:1px solid #444;
+      overflow-y:auto;
+    }
+
+    .track-row{
+      height:80px;
+      padding:6px;
+      border-bottom:1px solid #333;
+      background:var(--bg-dark);
+      display:flex;
+      align-items:center;
+      transition:0.2s;
+    }
+
+    .track-row.active{ background:#2a2a2e; }
+    .track-row-label{ font-size:11px; font-weight:600; width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+    .piano-roll{
+      flex:1;
+      overflow:auto;
+      background:var(--bg-dark);
+      position:relative;
+      cursor:crosshair;
+    }
+
+    .note{
+      background:linear-gradient(135deg, #0f62fe 0%, #0845b8 100%);
+      border:1px solid #0a4a9e;
+      border-radius:3px;
+      cursor:grab;
+      position:absolute;
+      transition:0.1s;
+      box-shadow:0 2px 6px rgba(0,0,0,0.5);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-size:10px;
+      font-weight:600;
+      user-select:none;
+    }
+    .note:hover{ filter:brightness(1.2); cursor:grab; }
+    .note.selected{ background:linear-gradient(135deg, #10b981 0%, #059669 100%); box-shadow:0 0 10px rgba(16,185,129,0.5); }
+    .note.dragging{ cursor:grabbing; opacity:0.8; }
+
+    .note-resize{ position:absolute; right:0; width:6px; height:100%; cursor:col-resize; }
+
+    .controls-panel{
+      background:var(--bg-light);
+      border-top:1px solid #444;
+      padding:10px 14px;
+      display:grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap:12px;
+      max-height:100px;
+      overflow-y:auto;
+    }
+
+    .control-group{ display:flex; flex-direction:column; gap:4px; }
+    .control-label{ font-size:11px; font-weight:600; color:#aaa; text-transform:uppercase; }
+    input[type="range"], input[type="number"], select{ width:100%; padding:4px; background:#353535; border:1px solid #444; color:#e0e0e0; border-radius:3px; }
+
+    .info-bar{
+      background:#1a1a1a;
+      padding:8px 14px;
+      font-size:11px;
+      border-top:1px solid #444;
+      color:#666;
+      display:flex;
+      justify-content:space-between;
+    }
+
+    .time-display{ font-weight:600; color:var(--accent); }
+
+    @media(max-width:900px){
+      .sidebar{ width:140px; }
+      .track-label-header{ width:140px; }
+      .tracks-label{ width:140px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>🎵 Music Editor Pro</h1>
+    <div class="transport">
+      <button id="playBtn">▶ Play</button>
+      <button id="pauseBtn" class="secondary">⏸ Pause</button>
+      <button id="stopBtn" class="secondary">⏹ Stop</button>
+      <span id="timeDisplay" style="font-size:12px;">0:00 / 0:00</span>
+      <input type="range" id="bpmSlider" min="40" max="240" value="120" style="width:80px" title="BPM" />
+      <span style="font-size:12px; min-width:50px;" id="bpmDisplay">120 BPM</span>
+      <button class="secondary" id="exportBtn">📥 Export</button>
+      <a href="./index.html" style="text-decoration:none"><button class="secondary">← Back</button></a>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="sidebar">
+      <div class="sidebar-title">Tracks</div>
+      <div id="trackList" style="flex:1; overflow-y:auto;"></div>
+      <button id="addTrackBtn" style="width:100%; margin-top:auto;">+ Add Track</button>
+    </div>
+
+    <div class="editor">
+      <div class="timeline-header">
+        <div class="track-label-header">Track</div>
+        <div class="ruler" id="ruler"></div>
+      </div>
+
+      <div class="tracks-container">
+        <div class="tracks-label" id="tracksLabel"></div>
+        <div class="piano-roll" id="pianoRoll"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls-panel">
+    <div class="control-group">
+      <div class="control-label">Volume</div>
+      <input type="range" id="volumeSlider" min="0" max="100" value="60" />
+    </div>
+    <div class="control-group">
+      <div class="control-label">Instrument</div>
+      <select id="instrumentSelect">
+        <option value="sine">🎹 Piano</option>
+        <option value="square">◻ Square</option>
+        <option value="triangle">△ Triangle</option>
+        <option value="sawtooth">╱ Sawtooth</option>
+      </select>
+    </div>
+    <div class="control-group">
+      <div class="control-label">Octave</div>
+      <input type="number" id="octaveInput" min="1" max="8" value="4" />
+    </div>
+    <div class="control-group">
+      <div class="control-label">Note Duration</div>
+      <input type="range" id="noteDurationSlider" min="0.25" max="2" step="0.25" value="1" />
+    </div>
+  </div>
+
+  <div class="info-bar">
+    <span id="infoBar">Ready. Click piano roll to add notes. Drag notes to move. Right-click to delete.</span>
+    <span class="time-display" id="statsDisplay">Total: 0 notes</span>
+  </div>
+
+  <script>
+    (function(){
+      const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      const playBtn = document.getElementById('playBtn');
+      const pauseBtn = document.getElementById('pauseBtn');
+      const stopBtn = document.getElementById('stopBtn');
+      const addTrackBtn = document.getElementById('addTrackBtn');
+      const trackList = document.getElementById('trackList');
+      const tracksLabel = document.getElementById('tracksLabel');
+      const pianoRoll = document.getElementById('pianoRoll');
+      const ruler = document.getElementById('ruler');
+      const bpmSlider = document.getElementById('bpmSlider');
+      const bpmDisplay = document.getElementById('bpmDisplay');
+      const volumeSlider = document.getElementById('volumeSlider');
+      const octaveInput = document.getElementById('octaveInput');
+      const instrumentSelect = document.getElementById('instrumentSelect');
+      const noteDurationSlider = document.getElementById('noteDurationSlider');
+      const timeDisplay = document.getElementById('timeDisplay');
+      const infoBar = document.getElementById('infoBar');
+      const statsDisplay = document.getElementById('statsDisplay');
+      const exportBtn = document.getElementById('exportBtn');
+
+      let tracks = [];
+      let selectedTrack = null;
+      let isPlaying = false;
+      let isPaused = false;
+      let bpm = 120;
+      let currentTime = 0;
+      let playbackId = null;
+
+      const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+      const baseFreq = 16.35;
+
+      function noteToFreq(noteNum) { return baseFreq * Math.pow(2, noteNum / 12); }
+
+      function createRuler(){
+        ruler.innerHTML = '';
+        for(let i = 0; i < 32; i++) {
+          const item = document.createElement('div');
+          item.className = 'ruler-item';
+          const beats = i * 0.5;
+          item.textContent = beats.toFixed(1);
+          ruler.appendChild(item);
+        }
+      }
+
+      function addTrack(){
+        const track = {
+          id: Date.now(),
+          name: `Track ${tracks.length + 1}`,
+          notes: [],
+          instrument: 'sine',
+          volume: 0.6,
+        };
+        tracks.push(track);
+        selectedTrack = track.id;
+        render();
+      }
+
+      function deleteTrack(id){
+        tracks = tracks.filter(t => t.id !== id);
+        if (selectedTrack === id) selectedTrack = tracks[0]?.id || null;
+        render();
+      }
+
+      function render(){
+        renderTracks();
+        renderNotes();
+        updateStats();
+      }
+
+      function renderTracks(){
+        trackList.innerHTML = '';
+        tracksLabel.innerHTML = '';
+
+        tracks.forEach(track => {
+          const trackEl = document.createElement('div');
+          trackEl.className = `track ${track.id === selectedTrack ? 'active' : ''}`;
+          trackEl.innerHTML = `
+            <div class="track-close" onclick="event.stopPropagation();">✕</div>
+            <div class="track-name">${track.name}</div>
+            <div class="track-info">${track.notes.length} notes</div>
+          `;
+          trackEl.addEventListener('click', () => { selectedTrack = track.id; render(); });
+          trackEl.querySelector('.track-close').addEventListener('click', () => deleteTrack(track.id));
+          trackList.appendChild(trackEl);
+
+          const labelEl = document.createElement('div');
+          labelEl.className = `track-row ${track.id === selectedTrack ? 'active' : ''}`;
+          labelEl.innerHTML = `<div class="track-row-label">${track.name}</div>`;
+          tracksLabel.appendChild(labelEl);
+        });
+      }
+
+      function renderNotes(){
+        pianoRoll.innerHTML = '';
+
+        tracks.forEach((track, trackIdx) => {
+          track.notes.forEach(note => {
+            const noteEl = document.createElement('div');
+            noteEl.className = 'note';
+            noteEl.style.left = `${note.time * 80}px`;
+            noteEl.style.top = `${trackIdx * 80 + 10}px`;
+            noteEl.style.width = `${note.duration * 80 - 2}px`;
+            noteEl.style.height = '60px';
+            noteEl.textContent = noteNames[note.pitch % 12] + Math.floor(note.pitch / 12);
+            noteEl.dataset.noteId = note.id;
+            noteEl.dataset.trackId = track.id;
+
+            // drag to move
+            let startX = 0;
+            noteEl.addEventListener('mousedown', (e) => {
+              if (e.button === 2) return; // right-click handled below
+              e.preventDefault();
+              startX = e.clientX - noteEl.offsetLeft;
+              noteEl.classList.add('dragging');
+              const moveFn = (me) => {
+                const newX = Math.max(0, me.clientX - pianoRoll.offsetLeft - startX);
+                noteEl.style.left = `${newX}px`;
+              };
+              const upFn = () => {
+                note.time = Math.round((noteEl.offsetLeft / 80) * 4) / 4;
+                noteEl.classList.remove('dragging');
+                window.removeEventListener('mousemove', moveFn);
+                window.removeEventListener('mouseup', upFn);
+                render();
+              };
+              window.addEventListener('mousemove', moveFn);
+              window.addEventListener('mouseup', upFn);
+            });
+
+            // right-click to delete
+            noteEl.addEventListener('contextmenu', (e) => {
+              e.preventDefault();
+              const idx = track.notes.findIndex(n => n.id === note.id);
+              if (idx >= 0) track.notes.splice(idx, 1);
+              render();
+            });
+
+            noteEl.addEventListener('click', () => playNote(note.pitch, 0.3));
+            pianoRoll.appendChild(noteEl);
+          });
+        });
+      }
+
+      function addNote(trackIdx, timeIdx){
+        const track = tracks[trackIdx];
+        if (!track) return;
+        const note = {
+          id: Date.now() + Math.random(),
+          pitch: parseInt(octaveInput.value) * 12,
+          time: timeIdx,
+          duration: parseFloat(noteDurationSlider.value),
+        };
+        track.notes.push(note);
+        render();
+      }
+
+      function playNote(pitch, duration = 0.3){
+        const osc = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        osc.connect(gain);
+        gain.connect(audioContext.destination);
+        osc.type = instrumentSelect.value;
+        osc.frequency.value = noteToFreq(pitch);
+        gain.gain.setValueAtTime(volumeSlider.value / 100, audioContext.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + duration);
+        osc.start(audioContext.currentTime);
+        osc.stop(audioContext.currentTime + duration);
+      }
+
+      function playSequence(){
+        if (isPlaying) return;
+        isPlaying = true;
+        isPaused = false;
+        currentTime = 0;
+        playBtn.textContent = '⏸ Playing...';
+
+        const beatMs = (60 / bpm) * 1000;
+        let maxTime = 0;
+        tracks.forEach(t => {
+          t.notes.forEach(n => { maxTime = Math.max(maxTime, n.time + n.duration); });
+        });
+
+        function playFrame(){
+          if (!isPlaying) { playBtn.textContent = '▶ Play'; return; }
+
+          tracks.forEach(track => {
+            track.notes.forEach(note => {
+              if (Math.abs(currentTime - note.time) < 0.05 && !note.played){
+                playNote(note.pitch, note.duration * beatMs / 1000);
+                note.played = true;
+              }
+            });
+          });
+
+          const timeSec = (currentTime * beatMs / 1000);
+          const minutes = Math.floor(timeSec / 60);
+          const seconds = (timeSec % 60).toFixed(1);
+          timeDisplay.textContent = `${minutes}:${seconds.padStart(4, '0')} / ${Math.floor(maxTime * beatMs / 1000 / 60)}:${((maxTime * beatMs / 1000 % 60).toFixed(1)).padStart(4, '0')}`;
+
+          currentTime += 0.05;
+
+          if (currentTime < maxTime) playbackId = requestAnimationFrame(playFrame);
+          else { isPlaying = false; playBtn.textContent = '▶ Play'; }
+        }
+
+        playFrame();
+      }
+
+      playBtn.addEventListener('click', playSequence);
+      pauseBtn.addEventListener('click', () => { isPlaying = false; isPaused = true; playBtn.textContent = '▶ Resume'; });
+      stopBtn.addEventListener('click', () => { isPlaying = false; currentTime = 0; playBtn.textContent = '▶ Play'; timeDisplay.textContent = '0:00 / 0:00'; cancelAnimationFrame(playbackId); });
+      addTrackBtn.addEventListener('click', addTrack);
+
+      pianoRoll.addEventListener('click', (e) => {
+        if (e.target !== pianoRoll) return;
+        const rect = pianoRoll.getBoundingClientRect();
+        const x = e.clientX - rect.left + pianoRoll.scrollLeft;
+        const y = e.clientY - rect.top + pianoRoll.scrollTop;
+        const trackIdx = Math.floor(y / 80);
+        const timeIdx = Math.round(x / 80 * 4) / 4;
+        if (trackIdx < tracks.length) addNote(trackIdx, timeIdx);
+      });
+
+      bpmSlider.addEventListener('input', (e) => {
+        bpm = parseInt(e.target.value);
+        bpmDisplay.textContent = `${bpm} BPM`;
+      });
+
+      exportBtn.addEventListener('click', () => {
+        const data = { bpm, tracks: tracks.map(t => ({ name: t.name, notes: t.notes })) };
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `song-${Date.now()}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      function updateStats(){
+        const totalNotes = tracks.reduce((sum, t) => sum + t.notes.length, 0);
+        statsDisplay.textContent = `Total: ${totalNotes} notes`;
+      }
+
+      createRuler();
+      addTrack();
+      addTrack();
+      render();
+    })();
+  </script>
+</body>
+</html>

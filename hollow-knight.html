@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Hollow Knight</title>
+  <style>
+    html,body{ height:100%; margin:0; overflow:hidden; }
+    body{
+      background: linear-gradient(180deg, #0a0e27 0%, #1a1a3e 100%);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      flex-direction:column;
+      font-family:Arial,sans-serif;
+      color:#fff;
+    }
+
+    .container{ text-align:center; }
+    h1{ margin:0 0 10px 0; }
+    .info{ font-size:14px; color:#aaa; margin-bottom:20px; }
+    canvas{ border:2px solid #8b5cf6; background:#0a0e27; display:block; margin:0 auto; cursor:none; }
+    .stats{ display:flex; gap:30px; justify-content:center; margin-top:15px; font-size:14px; flex-wrap:wrap; }
+    .stat{ }
+    .stat-label{ color:#aaa; font-size:12px; }
+    .stat-value{ font-size:18px; font-weight:700; color:#8b5cf6; }
+    button{ 
+      padding:10px 15px; 
+      background:#8b5cf6; 
+      color:#fff; 
+      border:none; 
+      border-radius:6px; 
+      cursor:pointer;
+      margin:10px 5px 0 5px;
+      font-weight:600;
+      transition:0.2s;
+    }
+    button:hover{ filter:brightness(1.1); }
+    .status{ font-size:14px; color:#10b981; margin-top:10px; min-height:20px; }
+    .gameOver{ color:#ef4444; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>⚔️ Hollow Knight</h1>
+    <div class="info">Arrow Keys/WASD to move, Space to attack, Shift to dash</div>
+    <canvas id="game" width="900" height="550"></canvas>
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-label">Health</div>
+        <div class="stat-value"><span id="health">3</span>/3</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Enemies Defeated</div>
+        <div class="stat-value" id="enemiesDefeated">0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Level</div>
+        <div class="stat-value" id="level">1</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Score</div>
+        <div class="stat-value" id="score">0</div>
+      </div>
+    </div>
+    <div class="status" id="status">Ready! Use Arrow Keys or WASD to move</div>
+    <div>
+      <button id="restartBtn">🔄 Restart</button>
+      <a href="./index.html" style="text-decoration:none"><button>← Back</button></a>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+      const healthEl = document.getElementById('health');
+      const enemiesDefeatedEl = document.getElementById('enemiesDefeated');
+      const levelEl = document.getElementById('level');
+      const scoreEl = document.getElementById('score');
+      const statusEl = document.getElementById('status');
+      const restartBtn = document.getElementById('restartBtn');
+
+      let gameActive = true;
+      let gameOver = false;
+      let level = 1;
+      let enemiesDefeated = 0;
+      let score = 0;
+      let invulnTimer = 0;
+
+      const keys = {};
+      document.addEventListener('keydown', (e) => { 
+        keys[e.key.toLowerCase()] = true;
+        if (e.key === ' ') e.preventDefault();
+      });
+      document.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+      // Player (Knight)
+      const player = {
+        x: 150,
+        y: canvas.height - 150,
+        width: 16,
+        height: 24,
+        velocityX: 0,
+        velocityY: 0,
+        speed: 3.5,
+        health: 3,
+        maxHealth: 3,
+        attacking: false,
+        attackCooldown: 0,
+        dashCooldown: 0,
+        facingRight: true,
+        jumping: false,
+        color: '#e0e0e0'
+      };
+
+      const gravity = 0.6;
+      const enemies = [];
+      const particles = [];
+      let spawnTimer = 0;
+
+      function drawPlayer() {
+        ctx.save();
+        if (!player.facingRight) {
+          ctx.scale(-1, 1);
+          ctx.translate(-player.x * 2, 0);
+        }
+
+        // Head
+        ctx.fillStyle = player.color;
+        ctx.fillRect(player.x + 4, player.y - 2, 8, 8);
+        ctx.fillRect(player.x + 2, player.y + 2, 12, 10);
+
+        // Body/Shell
+        ctx.fillStyle = '#c0c0c0';
+        ctx.fillRect(player.x + 3, player.y + 10, 10, 10);
+
+        // Legs
+        ctx.fillStyle = player.color;
+        ctx.fillRect(player.x + 6, player.y + 20, 4, 4);
+
+        // Eyes (when alive)
+        if (player.health > 0) {
+          ctx.fillStyle = '#000';
+          ctx.fillRect(player.x + 6, player.y + 2, 2, 2);
+          ctx.fillRect(player.x + 10, player.y + 2, 2, 2);
+        }
+
+        // Attack slash
+        if (player.attacking) {
+          ctx.strokeStyle = '#ffd700';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(player.x + 12, player.y + 5);
+          ctx.lineTo(player.x + 24, player.y - 2);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(player.x + 14, player.y + 8);
+          ctx.lineTo(player.x + 26, player.y + 1);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+
+        // Health bar
+        ctx.fillStyle = '#1a1a3e';
+        ctx.fillRect(player.x - 10, player.y - 15, 40, 5);
+        ctx.fillStyle = player.health > 1 ? '#10b981' : '#ef4444';
+        ctx.fillRect(player.x - 10, player.y - 15, (player.health / player.maxHealth) * 40, 5);
+        ctx.strokeStyle = '#8b5cf6';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(player.x - 10, player.y - 15, 40, 5);
+      }
+
+      function updatePlayer() {
+        // Movement
+        let moveX = 0;
+        if (keys['arrowleft'] || keys['a']) {
+          moveX = -player.speed;
+          player.facingRight = false;
+        } else if (keys['arrowright'] || keys['d']) {
+          moveX = player.speed;
+          player.facingRight = true;
+        }
+        player.velocityX = moveX;
+
+        // Jump
+        if ((keys['arrowup'] || keys['w'] || keys[' ']) && player.velocityY === 0) {
+          player.velocityY = -8;
+          player.jumping = true;
+        }
+
+        // Double jump / Air movement
+        if ((keys['arrowdown'] || keys['s']) && player.velocityY > 0) {
+          player.velocityY *= 0.5;
+        }
+
+        // Dash
+        if ((keys['shift'] || keys['lshift']) && player.dashCooldown <= 0) {
+          player.velocityX = player.facingRight ? 10 : -10;
+          player.dashCooldown = 40;
+          createParticles(player.x, player.y, 5, '#8b5cf6');
+        }
+
+        // Attack
+        if (keys[' '] && player.attackCooldown <= 0) {
+          player.attacking = true;
+          player.attackCooldown = 20;
+          createAttack();
+        }
+
+        player.x += player.velocityX;
+        player.y += player.velocityY;
+        player.velocityY += gravity;
+
+        // Ground collision
+        const groundY = canvas.height - 60;
+        if (player.y + player.height >= groundY) {
+          player.y = groundY;
+          player.velocityY = 0;
+          player.jumping = false;
+        }
+
+        // Boundaries
+        player.x = Math.max(10, Math.min(player.x, canvas.width - player.width - 10));
+        if (player.y < 0) player.velocityY = 0;
+
+        player.attackCooldown = Math.max(0, player.attackCooldown - 1);
+        player.dashCooldown = Math.max(0, player.dashCooldown - 1);
+        player.attacking = false;
+        invulnTimer = Math.max(0, invulnTimer - 1);
+      }
+
+      function createAttack() {
+        const startX = player.facingRight ? player.x + player.width : player.x - 20;
+        const attackBox = {
+          x: startX,
+          y: player.y + 2,
+          width: 20,
+          height: 16,
+          lifetime: 12,
+          maxLifetime: 12
+        };
+
+        // Check immediate collision
+        enemies.forEach(enemy => {
+          if (checkCollision(attackBox, enemy)) {
+            damageEnemy(enemy, 1);
+          }
+        });
+
+        particles.push(attackBox);
+      }
+
+      function drawEnemies() {
+        enemies.forEach(enemy => {
+          ctx.save();
+
+          // Enemy body
+          ctx.fillStyle = enemy.color;
+          ctx.beginPath();
+          ctx.arc(enemy.x, enemy.y, enemy.radius, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Enemy eyes
+          ctx.fillStyle = '#000';
+          ctx.fillRect(enemy.x - 4, enemy.y - 3, 2, 2);
+          ctx.fillRect(enemy.x + 2, enemy.y - 3, 2, 2);
+
+          // Health bar
+          ctx.fillStyle = '#1a1a3e';
+          ctx.fillRect(enemy.x - 12, enemy.y - 18, 24, 3);
+          ctx.fillStyle = '#10b981';
+          ctx.fillRect(enemy.x - 12, enemy.y - 18, (enemy.health / enemy.maxHealth) * 24, 3);
+
+          ctx.restore();
+        });
+      }
+
+      function damageEnemy(enemy, dmg) {
+        enemy.health -= dmg;
+        enemy.knockback = 15;
+        createParticles(enemy.x, enemy.y, 3, '#ff6b6b');
+        
+        if (enemy.health <= 0) {
+          score += 100 * level;
+          scoreEl.textContent = score;
+        }
+      }
+
+      function checkCollision(rect, circle) {
+        return rect.x < circle.x + circle.radius &&
+               rect.x + rect.width > circle.x - circle.radius &&
+               rect.y < circle.y + circle.radius &&
+               rect.y + rect.height > circle.y - circle.radius;
+      }
+
+      function updateEnemies() {
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          const enemy = enemies[i];
+
+          // AI movement
+          const dx = player.x - enemy.x;
+          const dy = player.y - enemy.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          
+          if (dist > 0) {
+            enemy.x += (dx / dist) * enemy.speed;
+            enemy.y += (dy / dist) * enemy.speed * 0.5;
+          }
+
+          // Apply knockback
+          if (enemy.knockback > 0) {
+            enemy.x += (player.x > enemy.x ? -2 : 2);
+            enemy.knockback--;
+          }
+
+          // Boundary
+          enemy.y = Math.max(50, Math.min(enemy.y, canvas.height - 80));
+          enemy.x = Math.max(20, Math.min(enemy.x, canvas.width - 20));
+
+          // Player collision
+          const playerDist = Math.sqrt((player.x - enemy.x) ** 2 + (player.y - enemy.y) ** 2);
+          if (playerDist < player.width / 2 + enemy.radius && invulnTimer <= 0) {
+            player.health--;
+            healthEl.textContent = player.health;
+            invulnTimer = 60;
+            createParticles(player.x, player.y, 8, '#ef4444');
+            if (player.health <= 0) endGame();
+          }
+
+          // Remove if dead
+          if (enemy.health <= 0) {
+            enemies.splice(i, 1);
+            enemiesDefeated++;
+            enemiesDefeatedEl.textContent = enemiesDefeated;
+            if (enemiesDefeated % 3 === 0) {
+              level++;
+              levelEl.textContent = level;
+              statusEl.textContent = `Level ${level}! Enemies getting stronger!`;
+            }
+          }
+        }
+      }
+
+      function createParticles(x, y, count, color) {
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count;
+          particles.push({
+            x: x,
+            y: y,
+            vx: Math.cos(angle) * 3,
+            vy: Math.sin(angle) * 3,
+            lifetime: 20,
+            color: color
+          });
+        }
+      }
+
+      function drawParticles() {
+        particles.forEach(p => {
+          if (p.lifetime > 8) {
+            ctx.fillStyle = p.color;
+            ctx.globalAlpha = p.lifetime / 20;
+            if (p.width) {
+              ctx.fillRect(p.x, p.y, p.width, p.height);
+            } else {
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+          }
+        });
+      }
+
+      function updateParticles() {
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          if (p.vx !== undefined) {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.2;
+          }
+          p.lifetime--;
+          if (p.lifetime <= 0) particles.splice(i, 1);
+        }
+      }
+
+      function spawnEnemy() {
+        const types = ['melee', 'ranged', 'tank'];
+        const type = types[Math.floor(Math.random() * types.length)];
+        const side = Math.random() > 0.5;
+        
+        let enemy;
+        if (type === 'melee') {
+          enemy = {
+            x: side ? canvas.width - 30 : 30,
+            y: Math.random() * (canvas.height - 150) + 50,
+            radius: 6 + level,
+            speed: 2.5 + level * 0.4,
+            health: 2,
+            maxHealth: 2,
+            type: 'melee',
+            knockback: 0,
+            color: '#ff6b6b'
+          };
+        } else if (type === 'ranged') {
+          enemy = {
+            x: side ? canvas.width - 30 : 30,
+            y: Math.random() * (canvas.height - 150) + 50,
+            radius: 5,
+            speed: 1.5 + level * 0.3,
+            health: 1,
+            maxHealth: 1,
+            type: 'ranged',
+            knockback: 0,
+            shootCooldown: 0,
+            color: '#4ecdc4'
+          };
+        } else {
+          enemy = {
+            x: side ? canvas.width - 40 : 40,
+            y: Math.random() * (canvas.height - 150) + 50,
+            radius: 8 + level,
+            speed: 1 + level * 0.2,
+            health: 4 + level,
+            maxHealth: 4 + level,
+            type: 'tank',
+            knockback: 0,
+            color: '#ffd700'
+          };
+        }
+        enemies.push(enemy);
+      }
+
+      function draw() {
+        // Background
+        ctx.fillStyle = '#0a0e27';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Parallax background
+        ctx.fillStyle = '#1a1a3e';
+        ctx.fillRect(0, canvas.height / 2, canvas.width, canvas.height / 2);
+
+        // Ground
+        ctx.fillStyle = '#0d0d1a';
+        ctx.fillRect(0, canvas.height - 60, canvas.width, 60);
+        ctx.strokeStyle = '#8b5cf6';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(0, canvas.height - 60, canvas.width, 60);
+
+        // Draw game objects
+        drawEnemies();
+        drawParticles();
+        drawPlayer();
+
+        // Invulnerability flash
+        if (invulnTimer > 0 && Math.floor(invulnTimer / 5) % 2) {
+          ctx.fillStyle = 'rgba(255, 107, 107, 0.3)';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // Level indicator
+        ctx.fillStyle = '#8b5cf6';
+        ctx.font = 'bold 16px Arial';
+        ctx.fillText(`Level ${level}`, 20, 30);
+      }
+
+      function update() {
+        if (!gameActive || gameOver) return;
+
+        updatePlayer();
+        updateEnemies();
+        updateParticles();
+
+        spawnTimer++;
+        const spawnRate = Math.max(30 - level * 3, 15);
+        if (spawnTimer > spawnRate) {
+          spawnEnemy();
+          spawnTimer = 0;
+        }
+      }
+
+      function gameLoop() {
+        update();
+        draw();
+        requestAnimationFrame(gameLoop);
+      }
+
+      function endGame() {
+        gameActive = false;
+        gameOver = true;
+        statusEl.textContent = `☠️ Game Over! Defeated ${enemiesDefeated} enemies. Level ${level}. Score: ${score}`;
+        statusEl.classList.add('gameOver');
+      }
+
+      function restart() {
+        gameActive = true;
+        gameOver = false;
+        level = 1;
+        enemiesDefeated = 0;
+        score = 0;
+        invulnTimer = 0;
+        player.health = player.maxHealth;
+        player.x = 150;
+        player.y = canvas.height - 150;
+        player.velocityX = 0;
+        player.velocityY = 0;
+        player.attackCooldown = 0;
+        player.dashCooldown = 0;
+        enemies.length = 0;
+        particles.length = 0;
+        spawnTimer = 0;
+        healthEl.textContent = player.health;
+        enemiesDefeatedEl.textContent = enemiesDefeated;
+        levelEl.textContent = level;
+        scoreEl.textContent = score;
+        statusEl.textContent = 'Ready! Use Arrow Keys or WASD to move';
+        statusEl.classList.remove('gameOver');
+      }
+
+      restartBtn.addEventListener('click', restart);
+
+      gameLoop();
+    })();
+  </script>
+</body>
+</html>
